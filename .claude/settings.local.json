@@ -1,0 +1,24 @@
+{
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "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",
+    "ANTHROPIC_BASE_URL": "https://openrouter.ai/api",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "z-ai/glm-5.1",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL_NAME": "z-ai/glm-5.1",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "z-ai/glm-5.1",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL_NAME": "z-ai/glm-5.1",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "z-ai/glm-5.1",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL_NAME": "z-ai/glm-5.1",
+    "ANTHROPIC_MODEL": "z-ai/glm-5.1",
+    "API_TIMEOUT_MS": "3000000",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
+  },
+  "model": "z-ai/glm-5.1",
+  "permissions": {
+    "allow": [
+      "Bash(pnpm add:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npx vite:*)",
+      "Bash(pnpm build:*)"
+    ]
+  }
+}

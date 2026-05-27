@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>矩阵特征值计算器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: #0f0f1a;
+    color: #e0e0e0;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .container {
+    max-width: 700px;
+    width: 100%;
+  }
+  h1 {
+    text-align: center;
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #60a5fa, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle {
+    text-align: center;
+    color: #888;
+    font-size: 14px;
+    margin-bottom: 32px;
+  }
+  .card {
+    background: #1a1a2e;
+    border: 1px solid #2a2a4a;
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #a78bfa;
+    margin-bottom: 16px;
+  }
+  label {
+    font-size: 14px;
+    color: #aaa;
+    display: block;
+    margin-bottom: 8px;
+  }
+  select {
+    width: 100%;
+    padding: 10px 14px;
+    background: #0f0f1a;
+    border: 1px solid #3a3a5a;
+    border-radius: 8px;
+    color: #e0e0e0;
+    font-size: 15px;
+    outline: none;
+    cursor: pointer;
+  }
+  select:focus { border-color: #60a5fa; }
+  .matrix-input {
+    display: grid;
+    gap: 8px;
+    margin: 16px 0;
+    justify-content: center;
+  }
+  .matrix-input input {
+    width: 72px;
+    height: 42px;
+    text-align: center;
+    background: #0f0f1a;
+    border: 1px solid #3a3a5a;
+    border-radius: 6px;
+    color: #e0e0e0;
+    font-size: 15px;
+    font-family: "Consolas", monospace;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .matrix-input input:focus { border-color: #60a5fa; }
+  .matrix-label {
+    text-align: center;
+    color: #555;
+    font-size: 22px;
+    font-weight: 200;
+    user-select: none;
+  }
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  button {
+    padding: 10px 28px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.2s;
+  }
+  button:active { transform: scale(0.97); }
+  .btn-primary {
+    background: linear-gradient(135deg, #60a5fa, #a78bfa);
+    color: #fff;
+  }
+  .btn-primary:hover { box-shadow: 0 0 20px rgba(96,165,250,0.3); }
+  .btn-secondary {
+    background: #2a2a4a;
+    color: #aaa;
+  }
+  .btn-secondary:hover { background: #3a3a5a; }
+  .output-mode {
+    display: flex;
+    gap: 16px;
+    margin: 16px 0;
+    justify-content: center;
+  }
+  .output-mode label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    color: #ccc;
+    font-size: 13px;
+  }
+  .output-mode input[type="radio"] {
+    accent-color: #a78bfa;
+  }
+  .result {
+    display: none;
+  }
+  .result.show { display: block; }
+  .result-header {
+    font-size: 14px;
+    color: #888;
+    margin-bottom: 12px;
+  }
+  .eigen-item {
+    background: #0f0f1a;
+    border: 1px solid #2a2a4a;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: "Consolas", monospace;
+    font-size: 15px;
+  }
+  .eigen-value {
+    color: #60a5fa;
+  }
+  .eigen-mult {
+    color: #a78bfa;
+    font-size: 13px;
+  }
+  .error {
+    color: #f87171;
+    text-align: center;
+    padding: 12px;
+    display: none;
+  }
+  .error.show { display: block; }
+  .bracket {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+  }
+  .bracket-left, .bracket-right {
+    width: 8px;
+    border: 2px solid #555;
+    flex-shrink: 0;
+  }
+  .bracket-left {
+    border-right: none;
+    border-radius: 6px 0 0 6px;
+  }
+  .bracket-right {
+    border-left: none;
+    border-radius: 0 6px 6px 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>矩阵特征值计算器</h1>
+  <p class="subtitle">输入方阵，计算全部特征值（含复特征值）</p>
+
+  <div class="card">
+    <div class="card-title">1. 选择方阵阶数</div>
+    <label for="order">方阵阶数 n</label>
+    <select id="order">
+      <option value="2">2 阶</option>
+      <option value="3">3 阶</option>
+      <option value="4" selected>4 阶</option>
+      <option value="5">5 阶</option>
+      <option value="6">6 阶</option>
+      <option value="7">7 阶</option>
+      <option value="8">8 阶</option>
+      <option value="9">9 阶</option>
+      <option value="10">10 阶</option>
+    </select>
+  </div>
+
+  <div class="card">
+    <div class="card-title">2. 输入矩阵元素</div>
+    <div class="bracket" id="matrix-wrapper">
+      <div class="bracket-left"></div>
+      <div class="matrix-input" id="matrix-grid"></div>
+      <div class="bracket-right"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">3. 输出格式</div>
+    <div class="output-mode">
+      <label>
+        <input type="radio" name="mode" value="grouped" checked>
+        不同特征值 + 对应重数
+      </label>
+      <label>
+        <input type="radio" name="mode" value="all">
+        列出全部 n 个特征值
+      </label>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-primary" onclick="calculate()">计算特征值</button>
+    <button class="btn-secondary" onclick="clearAll()">清空</button>
+  </div>
+
+  <div class="error" id="error"></div>
+
+  <div class="card result" id="result">
+    <div class="card-title">计算结果</div>
+    <div id="result-content"></div>
+  </div>
+</div>
+
+<script src="eigenvalue.js"></script>
+<script>
+const orderSelect = document.getElementById('order');
+const matrixGrid = document.getElementById('matrix-grid');
+const resultDiv = document.getElementById('result');
+const resultContent = document.getElementById('result-content');
+const errorDiv = document.getElementById('error');
+
+function buildGrid() {
+  const n = parseInt(orderSelect.value);
+  matrixGrid.style.gridTemplateColumns = `repeat(${n}, 72px)`;
+  matrixGrid.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.id = `a${i}${j}`;
+      input.placeholder = `a${i+1}${j+1}`;
+      input.setAttribute('aria-label', `第${i+1}行第${j+1}列元素`);
+      matrixGrid.appendChild(input);
+    }
+  }
+  resultDiv.classList.remove('show');
+  errorDiv.classList.remove('show');
+}
+
+function readMatrix() {
+  const n = parseInt(orderSelect.value);
+  const A = [];
+  for (let i = 0; i < n; i++) {
+    const row = [];
+    for (let j = 0; j < n; j++) {
+      const val = document.getElementById(`a${i}${j}`).value.trim();
+      if (val === '') {
+        throw new Error(`元素 a${i+1}${j+1} 未填写`);
+      }
+      const num = Number(val);
+      if (isNaN(num)) {
+        throw new Error(`元素 a${i+1}${j+1} 不是有效数字: "${val}"`);
+      }
+      row.push(num);
+    }
+    A.push(row);
+  }
+  return A;
+}
+
+function calculate() {
+  errorDiv.classList.remove('show');
+  resultDiv.classList.remove('show');
+
+  let A;
+  try {
+    A = readMatrix();
+  } catch (e) {
+    errorDiv.textContent = e.message;
+    errorDiv.classList.add('show');
+    return;
+  }
+
+  const eigenvalues = Eigen.compute(A);
+  const mode = document.querySelector('input[name="mode"]:checked').value;
+
+  let html = '';
+  if (mode === 'grouped') {
+    const groups = Eigen.groupEigenvalues(eigenvalues);
+    groups.forEach((g, idx) => {
+      html += `<div class="eigen-item">
+        <span class="eigen-value">λ<sub>${idx+1}</sub> = ${Eigen.formatComplex(g.value)}</span>
+        <span class="eigen-mult">重数: ${g.multiplicity}</span>
+      </div>`;
+    });
+  } else {
+    eigenvalues.forEach((ev, idx) => {
+      html += `<div class="eigen-item">
+        <span class="eigen-value">λ<sub>${idx+1}</sub> = ${Eigen.formatComplex(ev)}</span>
+      </div>`;
+    });
+  }
+
+  resultContent.innerHTML = html;
+  resultDiv.classList.add('show');
+}
+
+function clearAll() {
+  const n = parseInt(orderSelect.value);
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      document.getElementById(`a${i}${j}`).value = '';
+  resultDiv.classList.remove('show');
+  errorDiv.classList.remove('show');
+}
+
+orderSelect.addEventListener('change', buildGrid);
+buildGrid();
+</script>
+</body>
+</html>
