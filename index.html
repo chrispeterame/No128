@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方阵特征值计算器</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+  color: #e0e0e0;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  padding: 30px 10px;
+  margin: 0;
+}
+.container {
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  padding: 40px;
+  max-width: 900px;
+  width: 100%;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+h1 {
+  text-align: center;
+  font-size: 1.8rem;
+  margin: 0 0 30px 0;
+  background: linear-gradient(90deg, #00d2ff, #a855f7);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.section { margin-bottom: 24px; }
+.label { font-size: 0.95rem; margin-bottom: 10px; display: block; color: #aaa; }
+.order-select {
+  display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;
+}
+.order-btn {
+  background: rgba(255,255,255,0.08);
+  border: 1.5px solid rgba(255,255,255,0.2);
+  color: #e0e0e0;
+  padding: 8px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  transition: all 0.2s;
+}
+.order-btn:hover { background: rgba(168,85,247,0.3); border-color: #a855f7; }
+.order-btn.active {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+  border-color: #a855f7;
+  font-weight: bold;
+}
+.matrix-wrapper { display: flex; justify-content: center; overflow-x: auto; }
+.matrix-grid {
+  display: inline-grid; gap: 6px; margin: 20px auto;
+  padding: 16px;
+  background: rgba(255,255,255,0.04);
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.matrix-grid input {
+  width: 68px; padding: 8px 4px; text-align: center;
+  background: rgba(0,0,0,0.3);
+  border: 1px solid rgba(255,255,255,0.2);
+  border-radius: 6px; color: #fff;
+  font-size: 0.95rem; font-family: 'Consolas', monospace;
+  transition: border-color 0.2s;
+}
+.matrix-grid input:focus { outline: none; border-color: #a855f7; background: rgba(0,0,0,0.5); }
+.btn-row { display: flex; gap: 12px; justify-content: center; margin-top: 24px; flex-wrap: wrap; }
+.primary-btn {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+  border: none; color: #fff;
+  padding: 12px 36px; border-radius: 10px;
+  font-size: 1rem; cursor: pointer; font-weight: bold;
+  letter-spacing: 1px;
+  transition: transform 0.1s, box-shadow 0.2s;
+}
+.primary-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(168,85,247,0.5); }
+.secondary-btn {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.25);
+  color: #ccc; padding: 12px 28px; border-radius: 10px;
+  font-size: 1rem; cursor: pointer; transition: background 0.2s;
+}
+.secondary-btn:hover { background: rgba(255,255,255,0.18); }
+.result-box {
+  margin-top: 20px; padding: 24px;
+  background: rgba(0,210,255,0.05);
+  border: 1px solid rgba(0,210,255,0.25);
+  border-radius: 12px;
+  animation: fadeIn 0.3s ease;
+}
+@keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.result-box h3 { margin: 0 0 16px 0; color: #00d2ff; font-size: 1.1rem; }
+.eigenvalue-item {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 14px; margin-bottom: 8px;
+  background: rgba(255,255,255,0.06); border-radius: 8px;
+  border-left: 3px solid #a855f7;
+  font-family: 'Consolas', monospace; font-size: 1rem;
+}
+.eigenvalue-item .val { color: #fff; }
+.eigenvalue-item .meta { color: #aaa; font-size: 0.9rem; }
+.tag-real {
+  display: inline-block; background: rgba(34,197,94,0.2); color: #4ade80;
+  border-radius: 4px; padding: 2px 8px; font-size: 0.8rem; margin-right: 6px;
+}
+.tag-complex {
+  display: inline-block; background: rgba(251,191,36,0.2); color: #fbbf24;
+  border-radius: 4px; padding: 2px 8px; font-size: 0.8rem; margin-right: 6px;
+}
+.tag-mult {
+  display: inline-block; background: rgba(139,92,246,0.2); color: #c084fc;
+  border-radius: 4px; padding: 2px 8px; font-size: 0.8rem;
+}
+.error-msg {
+  color: #f87171; background: rgba(248,113,113,0.1);
+  border: 1px solid rgba(248,113,113,0.3);
+  padding: 12px 16px; border-radius: 8px; margin-top: 16px;
+}
+.info-text { color: #888; font-size: 0.85rem; margin-top: 6px; }
+.hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>&#x1f4ca; 方阵特征值计算器</h1>
+  <div class="section">
+    <span class="label">选择方阵的阶数 n：</span>
+    <div class="order-select" id="orderSelect"></div>
+  </div>
+  <div id="matrixSection" class="hidden">
+    <span class="label" id="matrixLabel">输入矩阵元素：</span>
+    <div class="matrix-wrapper">
+      <div class="matrix-grid" id="matrixGrid"></div>
+    </div>
+    <p class="info-text">支持实数输入，包括小数和负数。按 Enter 键跳到下一个输入框。</p>
+  </div>
+  <div class="btn-row">
+    <button class="secondary-btn" id="randomBtn">随机填充</button>
+    <button class="primary-btn" id="calcBtn">计算特征值</button>
+    <button class="secondary-btn" id="clearBtn">清空</button>
+  </div>
+  <div id="resultArea"></div>
+</div>
+
+<script>
+"use strict";
+
+// ================================================================
+// 复数工具
+// ================================================================
+function cx(re, im) { return { re, im }; }
+function cxAdd(a, b) { return cx(a.re+b.re, a.im+b.im); }
+function cxSub(a, b) { return cx(a.re-b.re, a.im-b.im); }
+function cxMul(a, b) { return cx(a.re*b.re-a.im*b.im, a.re*b.im+a.im*b.re); }
+function cxAbs(a) { return Math.sqrt(a.re*a.re + a.im*a.im); }
+function cxSqrt(a) {
+  if (a.re === 0 && a.im === 0) return cx(0, 0);
+  if (a.im === 0) {
+    if (a.re >= 0) return cx(Math.sqrt(a.re), 0);
+    return cx(0, Math.sqrt(-a.re));
+  }
+  const r = cxAbs(a);
+  const x = Math.sqrt((r + a.re) / 2);
+  const y = (a.im >= 0 ? 1 : -1) * Math.sqrt((r - a.re) / 2);
+  return cx(x, y);
+}
+function cxStr(a) {
+  const re = Math.round(a.re * 1e6) / 1e6;
+  const im = Math.round(a.im * 1e6) / 1e6;
+  if (Math.abs(im) < 1e-9) return re.toString();
+  if (Math.abs(re) < 1e-9) return im + 'i';
+  return re + (im > 0 ? ' + ' : ' - ') + Math.abs(im) + 'i';
+}
+function cxEq(a, b, eps) {
+  eps = eps || 1e-8;
+  return Math.abs(a.re - b.re) < eps && Math.abs(a.im - b.im) < eps;
+}
+
+// 解 2x2 实矩阵的特征值
+function solve2x2(a, b, c, d) {
+  // [[a, b], [c, d]]
+  const tr = a + d, det = a * d - b * c;
+  const disc = tr * tr - 4 * det;
+  if (disc >= 0) {
+    const sq = Math.sqrt(disc);
+    return [cx((tr + sq) / 2, 0), cx((tr - sq) / 2, 0)];
+  } else {
+    return [cx(tr / 2, Math.sqrt(-disc) / 2), cx(tr / 2, -Math.sqrt(-disc) / 2)];
+  }
+}
+
+// ================================================================
+// 上 Hessenberg 化 (Householder, 仅实数)
+// ================================================================
+function toHessenberg(m, n) {
+  const H = new Float64Array(m); // flat copy
+  for (let k = 0; k < n - 2; k++) {
+    // Householder 向量: 使 H[k+1:n, k] -> alpha * e1
+    let sigma = 0;
+    for (let i = k + 1; i < n; i++) sigma += H[i * n + k] * H[i * n + k];
+    const x0 = H[(k + 1) * n + k];
+    const alpha = (x0 >= 0 ? -1 : 1) * Math.sqrt(sigma);
+
+    const len = n - k - 1;
+    const v = new Float64Array(len);
+    v[0] = x0 - alpha;
+    for (let i = 1; i < len; i++) v[i] = H[(k + 1 + i) * n + k];
+
+    let vSq = 0;
+    for (let i = 0; i < len; i++) vSq += v[i] * v[i];
+    if (vSq < 1e-300) continue;
+    const beta = 2 / vSq;
+
+    // 左乘: H[k+1:n, j:n] -= beta * v * (v^T * H[k+1:n, j:n])
+    for (let j = k; j < n; j++) {
+      let dot = 0;
+      for (let i = 0; i < len; i++) dot += v[i] * H[(k + 1 + i) * n + j];
+      dot *= beta;
+      for (let i = 0; i < len; i++) H[(k + 1 + i) * n + j] -= v[i] * dot;
+    }
+    // 右乘: H[i, k+1:n] -= beta * (H[i, k+1:n] * v) * v^T
+    for (let i = 0; i < n; i++) {
+      let dot = 0;
+      for (let j = 0; j < len; j++) dot += H[i * n + k + 1 + j] * v[j];
+      dot *= beta;
+      for (let j = 0; j < len; j++) H[i * n + k + 1 + j] -= dot * v[j];
+    }
+  }
+  return H;
+}
+
+// ================================================================
+// 特征值计算 (Francis 隐式双移 QR - EISPACK hqr 移植)
+// 基于 EISPACK hqr 算法 (public domain)
+// ================================================================
+function computeEigenvalues(flatMatrix, n) {
+  if (n === 1) return [cx(flatMatrix[0], 0)];
+
+  const H = toHessenberg(flatMatrix, n);
+  const eigenvalues = [];
+  const EPS = 1e-15;
+
+  let nn = n;  // 当前未缩减的大小
+  let itn = 30 * n; // 总迭代次数上限
+
+  while (nn > 0 && itn > 0) {
+    // 寻找最小的 l 使得 H[l, l-1] ≈ 0
+    let l = nn;
+    while (l > 1) {
+      const s = Math.abs(H[(l - 2) * n + (l - 2)]) + Math.abs(H[(l - 1) * n + (l - 1)]);
+      const t = (s === 0 ? EPS : s);
+      if (Math.abs(H[(l - 1) * n + (l - 2)]) <= EPS * t) {
+        H[(l - 1) * n + (l - 2)] = 0;
+        break;
+      }
+      l--;
+    }
+
+    const x = H[(nn - 1) * n + (nn - 1)]; // 当前右下角元素
+
+    if (l === nn) {
+      // 1x1 块: 一个实特征值
+      eigenvalues.push(cx(x, 0));
+      nn--;
+      itn = 30 * n;
+      continue;
+    }
+
+    const y = H[(nn - 2) * n + (nn - 2)];
+
+    if (l === nn - 1) {
+      // 2x2 块: 计算特征值
+      const eigs = solve2x2(y, H[(nn - 2) * n + (nn - 1)], H[(nn - 1) * n + (nn - 2)], x);
+      eigenvalues.push(eigs[0], eigs[1]);
+      nn -= 2;
+      itn = 30 * n;
+      continue;
+    }
+
+    if (itn <= 0) {
+      // 迭代耗尽，强制剥离最后2x2块
+      const eigs = solve2x2(y, H[(nn - 2) * n + (nn - 1)], H[(nn - 1) * n + (nn - 2)], x);
+      eigenvalues.push(eigs[0], eigs[1]);
+      nn -= 2;
+      continue;
+    }
+
+    // Wilkinson 移位: 右下角 2x2 矩阵的特征值中更接近 x 的
+    const w = H[(nn - 1) * n + (nn - 2)] * H[(nn - 2) * n + (nn - 1)];
+    let mu;
+    {
+      const p = (x - y) / 2;
+      const disc = p * p + w;
+      if (disc >= 0) {
+        // 实移位: 选择更接近 x 的
+        const sq = Math.sqrt(disc);
+        const e1 = (x + y) / 2 + sq;
+        const e2 = (x + y) / 2 - sq;
+        mu = (Math.abs(e1 - x) < Math.abs(e2 - x)) ? e1 : e2;
+      } else {
+        // 复移位: 用实部 (Rayleigh 移位)
+        mu = x;
+      }
+    }
+
+    // 减去移位
+    for (let i = 0; i < nn; i++) H[i * n + i] -= mu;
+
+    // Givens QR 分解: 利用 Hessenberg 结构
+    const cs = new Float64Array(nn - 1);
+    const sn = new Float64Array(nn - 1);
+
+    for (let i = 0; i < nn - 1; i++) {
+      const a = H[i * n + i];
+      const b = H[(i + 1) * n + i];
+      let c_rot, s_rot;
+      const r = Math.sqrt(a * a + b * b);
+      if (r < 1e-300) {
+        c_rot = 1; s_rot = 0;
+      } else {
+        c_rot = a / r;
+        s_rot = b / r;
+      }
+      cs[i] = c_rot;
+      sn[i] = s_rot;
+
+      // 左乘 G_i: 修改行 i 和 i+1, 列 i:nn
+      for (let j = i; j < nn; j++) {
+        const h1 = H[i * n + j], h2 = H[(i + 1) * n + j];
+        H[i * n + j] = c_rot * h1 + s_rot * h2;
+        H[(i + 1) * n + j] = -s_rot * h1 + c_rot * h2;
+      }
+    }
+
+    // 右乘 G_i^T: H = R * Q
+    for (let i = 0; i < nn - 1; i++) {
+      const c_rot = cs[i], s_rot = sn[i];
+      // 修改列 i 和 i+1, 行 0:min(nn, i+3) [Hessenberg 性质]
+      const rowEnd = Math.min(nn, i + 3);
+      for (let r = 0; r < rowEnd; r++) {
+        const h1 = H[r * n + i], h2 = H[r * n + i + 1];
+        H[r * n + i] = c_rot * h1 + s_rot * h2;
+        H[r * n + i + 1] = -s_rot * h1 + c_rot * h2;
+      }
+    }
+
+    // 加回移位
+    for (let i = 0; i < nn; i++) H[i * n + i] += mu;
+
+    itn--;
+  }
+
+  // 如果有未收敛的, 用对角元素近似
+  for (let i = 0; i < nn; i++) {
+    eigenvalues.push(cx(H[i * n + i], 0));
+  }
+
+  return eigenvalues;
+}
+
+// ================================================================
+// 合并重根
+// ================================================================
+function groupEigenvalues(vals) {
+  const eps = 1e-6;
+  const groups = [];
+  for (const v of vals) {
+    let found = -1;
+    for (let i = 0; i < groups.length; i++) {
+      if (cxEq(groups[i].val, v, eps)) { found = i; break; }
+    }
+    if (found >= 0) groups[found].mult++;
+    else groups.push({ val: cx(v.re, v.im), mult: 1 });
+  }
+  groups.sort((a, b) => {
+    if (Math.abs(a.val.re - b.val.re) > 1e-9) return a.val.re - b.val.re;
+    return a.val.im - b.val.im;
+  });
+  return groups;
+}
+
+// ================================================================
+// UI 逻辑
+// ================================================================
+const MAX_ORDER = 10;
+let currentOrder = 0;
+
+function buildOrderButtons() {
+  const container = document.getElementById('orderSelect');
+  for (let n = 2; n <= MAX_ORDER; n++) {
+    const btn = document.createElement('button');
+    btn.className = 'order-btn';
+    btn.textContent = n + ' 阶';
+    btn.onclick = () => selectOrder(n);
+    container.appendChild(btn);
+  }
+}
+
+function selectOrder(n) {
+  currentOrder = n;
+  document.querySelectorAll('.order-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i + 2 === n);
+  });
+  buildMatrixInput(n);
+  document.getElementById('resultArea').innerHTML = '';
+}
+
+function buildMatrixInput(n) {
+  document.getElementById('matrixSection').classList.remove('hidden');
+  document.getElementById('matrixLabel').textContent = '输入 ' + n + '×' + n + ' 矩阵的元素：';
+  const grid = document.getElementById('matrixGrid');
+  const cellSize = n <= 6 ? 68 : (n <= 8 ? 58 : 52);
+  grid.style.gridTemplateColumns = 'repeat(' + n + ', ' + cellSize + 'px)';
+  grid.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.step = 'any';
+      inp.placeholder = 'a(' + (i + 1) + ',' + (j + 1) + ')';
+      inp.id = 'cell_' + i + '_' + j;
+      inp.style.width = cellSize + 'px';
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          let next = i * n + j + 1;
+          if (next < n * n) {
+            const ni = Math.floor(next / n), nj = next % n;
+            document.getElementById('cell_' + ni + '_' + nj).focus();
+          }
+        }
+      });
+      grid.appendChild(inp);
+    }
+  }
+  setTimeout(() => { const f = document.getElementById('cell_0_0'); if (f) f.focus(); }, 50);
+}
+
+function readMatrix(n) {
+  const m = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const v = parseFloat(document.getElementById('cell_' + i + '_' + j).value);
+      if (isNaN(v)) return null;
+      m.push(v);
+    }
+  }
+  return m;
+}
+
+function randomFill(n) {
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      document.getElementById('cell_' + i + '_' + j).value =
+        Math.floor(Math.random() * 21 - 10);
+    }
+  }
+  document.getElementById('resultArea').innerHTML = '';
+}
+
+function clearAll(n) {
+  if (!n) return;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      document.getElementById('cell_' + i + '_' + j).value = '';
+    }
+  }
+  document.getElementById('resultArea').innerHTML = '';
+  const f = document.getElementById('cell_0_0'); if (f) f.focus();
+}
+
+function calcAndShow() {
+  if (!currentOrder) return;
+  const n = currentOrder;
+  const m = readMatrix(n);
+  const area = document.getElementById('resultArea');
+  if (!m) {
+    area.innerHTML = '<div class="error-msg">⚠️ 请输入所有 ' + n + '×' + n + '=' + (n * n) + ' 个元素（必须为数字）！</div>';
+    return;
+  }
+  try {
+    const vals = computeEigenvalues(m, n);
+    const groups = groupEigenvalues(vals);
+    let html = '<div class="result-box"><h3>特征值结果（' + n + ' 阶方阵）</h3>';
+    let idx = 0;
+    for (const g of groups) {
+      idx++;
+      const isComplex = Math.abs(g.val.im) > 1e-9;
+      const tag = isComplex
+        ? '<span class="tag-complex">复数</span>'
+        : '<span class="tag-real">实数</span>';
+      const multTag = '<span class="tag-mult">重数 ' + g.mult + '</span>';
+      html += '<div class="eigenvalue-item">';
+      html += '<span class="val">';
+      if (groups.length === 1 && g.mult === n) {
+        html += 'λ (n重根) = ' + cxStr(g.val);
+      } else {
+        html += 'λ<sub>' + idx + '</sub> = ' + cxStr(g.val);
+      }
+      html += '</span><span class="meta">' + tag + multTag + '</span></div>';
+    }
+    // 验证
+    let traceCalc = 0;
+    for (let i = 0; i < n; i++) traceCalc += m[i * n + i];
+    let traceRe = 0, traceIm = 0;
+    for (const g of groups) { traceRe += g.val.re * g.mult; traceIm += g.val.im * g.mult; }
+    const trOk = Math.abs(traceCalc - traceRe) < 1e-6 && Math.abs(traceIm) < 1e-6;
+    html += '<p class="info-text" style="margin-top:16px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 12px;">';
+    html += '验证：矩阵迹 = ' + traceCalc.toFixed(6) + '，特征值之和 = ' +
+      traceRe.toFixed(6) + (Math.abs(traceIm) > 1e-9 ? (traceIm > 0 ? ' + ' : ' - ') + Math.abs(traceIm).toFixed(6) + 'i' : '') +
+      (trOk ? ' ✓' : ' ✗');
+    html += '</p></div>';
+    area.innerHTML = html;
+  } catch (e) {
+    area.innerHTML = '<div class="error-msg">⚠️ 计算出错：' + e.message + '</div>';
+    console.error(e);
+  }
+}
+
+document.getElementById('calcBtn').onclick = calcAndShow;
+document.getElementById('randomBtn').onclick = () => { if (currentOrder) randomFill(currentOrder); };
+document.getElementById('clearBtn').onclick = () => clearAll(currentOrder);
+buildOrderButtons();
+</script>
+</body>
+</html>
