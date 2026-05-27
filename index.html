@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>方阵特征值计算器</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    min-height: 100vh; color: #e0e0e0;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 30px 15px;
+  }
+  h1 {
+    font-size: 2rem; margin-bottom: 8px;
+    background: linear-gradient(90deg, #00d2ff, #928dab);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .subtitle { color: #888; margin-bottom: 28px; font-size: 0.95rem; }
+  .card {
+    background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 16px; padding: 28px; margin-bottom: 22px;
+    width: 100%; max-width: 720px; backdrop-filter: blur(6px);
+  }
+  .card h2 { font-size: 1.1rem; margin-bottom: 16px; color: #aac4ff; }
+  .order-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .order-row label { font-size: 0.95rem; }
+  .order-btn {
+    width: 42px; height: 42px; border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 10px; background: transparent; color: #ccc;
+    font-size: 1.05rem; cursor: pointer; transition: all 0.2s;
+  }
+  .order-btn:hover { border-color: #00d2ff; color: #fff; }
+  .order-btn.active {
+    background: linear-gradient(135deg, #00d2ff, #7b68ee);
+    border-color: transparent; color: #fff; font-weight: 700;
+  }
+  .matrix-wrap { display: flex; justify-content: center; margin-top: 18px; }
+  .matrix-bracket {
+    display: flex; align-items: stretch;
+  }
+  .bracket-left, .bracket-right {
+    width: 8px; border: 2px solid #aac4ff; margin: 0 4px;
+  }
+  .bracket-left  { border-right: none; border-radius: 6px 0 0 6px; }
+  .bracket-right { border-left: none;  border-radius: 0 6px 6px 0; }
+  .matrix-grid {
+    display: inline-grid; gap: 6px; padding: 8px 4px;
+  }
+  .matrix-grid input {
+    width: 64px; height: 38px; text-align: center;
+    border: 1px solid rgba(255,255,255,0.15); border-radius: 8px;
+    background: rgba(0,0,0,0.35); color: #fff; font-size: 0.95rem;
+    outline: none; transition: border-color 0.2s;
+  }
+  .matrix-grid input:focus { border-color: #00d2ff; }
+  .matrix-grid input::placeholder { color: #555; }
+  .btn-row { text-align: center; margin-top: 20px; }
+  .calc-btn {
+    padding: 12px 40px; border: none; border-radius: 12px;
+    background: linear-gradient(135deg, #00d2ff, #7b68ee);
+    color: #fff; font-size: 1.05rem; font-weight: 600;
+    cursor: pointer; transition: transform 0.15s, box-shadow 0.2s;
+    box-shadow: 0 4px 18px rgba(0,210,255,0.25);
+  }
+  .calc-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 24px rgba(0,210,255,0.4); }
+  .calc-btn:active { transform: translateY(0); }
+  .preset-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .preset-btn {
+    padding: 6px 14px; border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 8px; background: transparent; color: #aaa;
+    font-size: 0.82rem; cursor: pointer; transition: all 0.2s;
+  }
+  .preset-btn:hover { border-color: #7b68ee; color: #ddd; }
+  #result-card { display: none; }
+  .eigen-list { list-style: none; padding: 0; }
+  .eigen-list li {
+    padding: 10px 16px; margin-bottom: 6px;
+    background: rgba(0,0,0,0.25); border-radius: 10px;
+    font-family: 'Consolas', 'Courier New', monospace; font-size: 1rem;
+    display: flex; align-items: center; gap: 10px;
+    border-left: 3px solid #7b68ee;
+  }
+  .eigen-idx {
+    color: #666; font-size: 0.82rem; min-width: 28px;
+  }
+  .eigen-val { color: #80ffdb; }
+  .eigen-val .im-part { color: #d0a0ff; }
+  .error-msg { color: #ff6b6b; padding: 10px; text-align: center; }
+  .matrix-label {
+    display: grid; justify-items: center; gap: 6px; padding: 0 4px;
+  }
+  .matrix-label span { font-size: 0.7rem; color: #555; }
+  @media (max-width: 600px) {
+    .matrix-grid input { width: 52px; height: 34px; font-size: 0.85rem; }
+    .card { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>方阵特征值计算器</h1>
+<p class="subtitle">输入 n 阶方阵，计算全部 n 个特征值（含复特征值）</p>
+
+<div class="card">
+  <h2>1. 选择方阵阶数</h2>
+  <div class="order-row" id="order-row"></div>
+</div>
+
+<div class="card">
+  <h2>2. 输入矩阵元素</h2>
+  <div class="preset-row">
+    <button class="preset-btn" onclick="fillIdentity()">单位矩阵</button>
+    <button class="preset-btn" onclick="fillZero()">零矩阵</button>
+    <button class="preset-btn" onclick="fillRandom()">随机矩阵</button>
+    <button class="preset-btn" onclick="fillExample()">示例矩阵</button>
+  </div>
+  <div class="matrix-wrap">
+    <div class="matrix-bracket">
+      <div class="bracket-left"></div>
+      <div class="matrix-grid" id="matrix-grid"></div>
+      <div class="bracket-right"></div>
+    </div>
+  </div>
+  <div class="btn-row">
+    <button class="calc-btn" onclick="calculate()">计算特征值</button>
+  </div>
+</div>
+
+<div class="card" id="result-card">
+  <h2>3. 特征值结果</h2>
+  <div id="result-content"></div>
+</div>
+
+<script>
+// ============================================================
+//  Complex arithmetic
+// ============================================================
+const C = (re, im) => ({ re, im: im || 0 });
+const cAdd = (a, b) => C(a.re + b.re, a.im + b.im);
+const cSub = (a, b) => C(a.re - b.re, a.im - b.im);
+const cMul = (a, b) => C(a.re*b.re - a.im*b.im, a.re*b.im + a.im*b.re);
+const cDiv = (a, b) => { const d = b.re*b.re + b.im*b.im; return C((a.re*b.re+a.im*b.im)/d, (a.im*b.re-a.re*b.im)/d); };
+const cAbs = a => Math.sqrt(a.re*a.re + a.im*a.im);
+const cConj = a => C(a.re, -a.im);
+const cNeg = a => C(-a.re, -a.im);
+const cScale = (s, a) => C(s*a.re, s*a.im);
+
+// ============================================================
+//  Eigenvalue computation — real Hessenberg + Francis QR
+// ============================================================
+
+function cloneMatrix(A) { return A.map(r => r.slice()); }
+
+/** Reduce real matrix A to upper Hessenberg form in-place (Householder) */
+function toHessenberg(H, n) {
+  for (let k = 0; k < n - 2; k++) {
+    // Householder to zero out H[k+2:n][k]
+    const m = n - k - 1; // length of sub-vector
+    let sigma = 0;
+    for (let i = k + 1; i < n; i++) sigma += H[i][k] * H[i][k];
+    sigma = Math.sqrt(sigma);
+    if (sigma < 1e-15) continue;
+
+    if (H[k+1][k] > 0) sigma = -sigma;
+    const v = new Float64Array(m);
+    for (let i = 0; i < m; i++) v[i] = H[k+1+i][k];
+    v[0] -= sigma;
+    // normalize
+    let vn = 0;
+    for (let i = 0; i < m; i++) vn += v[i]*v[i];
+    if (vn < 1e-30) continue;
+
+    // left: H[k+1:n, k:n] -= 2 v (v^T H[k+1:n, k:n])
+    for (let j = k; j < n; j++) {
+      let dot = 0;
+      for (let i = 0; i < m; i++) dot += v[i] * H[k+1+i][j];
+      const c = 2 * dot / vn;
+      for (let i = 0; i < m; i++) H[k+1+i][j] -= c * v[i];
+    }
+    // right: H[0:n, k+1:n] -= 2 (H[0:n, k+1:n] v) v^T
+    for (let i = 0; i < n; i++) {
+      let dot = 0;
+      for (let j = 0; j < m; j++) dot += H[i][k+1+j] * v[j];
+      const c = 2 * dot / vn;
+      for (let j = 0; j < m; j++) H[i][k+1+j] -= c * v[j];
+    }
+  }
+  // clean below sub-diagonal
+  for (let i = 2; i < n; i++)
+    for (let j = 0; j < i - 1; j++) H[i][j] = 0;
+}
+
+/** Eigenvalues of 2x2 real matrix [[a,b],[c,d]] */
+function eig2x2(a, b, c, d) {
+  const tr = a + d, det = a*d - b*c;
+  const disc = tr*tr - 4*det;
+  if (disc >= 0) {
+    const sq = Math.sqrt(disc);
+    return [C(( tr + sq) / 2), C((tr - sq) / 2)];
+  }
+  const sq = Math.sqrt(-disc);
+  return [C(tr/2, sq/2), C(tr/2, -sq/2)];
+}
+
+/** Apply one Francis implicit double-shift QR step on H[0:p, 0:p] */
+function francisStep(H, p, iter) {
+  // Shifts from bottom-right 2x2
+  const a = H[p-2][p-2], b = H[p-2][p-1];
+  const c = H[p-1][p-2], d = H[p-1][p-1];
+  let s, t;
+  // Exceptional shift every 10 iterations
+  if (iter % 10 === 0 && iter > 0) {
+    s = Math.abs(H[p-1][p-2]) + Math.abs(H[p-2][p-3] || 0);
+    t = s * s;
+  } else {
+    s = a + d;     // trace
+    t = a*d - b*c; // determinant
+  }
+
+  // First column of M = H^2 - sH + tI
+  let x = H[0][0]*H[0][0] + H[0][1]*H[1][0] - s*H[0][0] + t;
+  let y = H[1][0] * (H[0][0] + H[1][1] - s);
+  let z = (p > 2) ? H[1][0] * H[2][1] : 0;
+
+  for (let k = 0; k <= p - 3; k++) {
+    // 3x3 Householder on [x, y, z]
+    const r = Math.sqrt(x*x + y*y + z*z);
+    if (r < 1e-20) {
+      // advance
+      x = (k+1 < p) ? H[k+1][k] : 0;
+      y = (k+2 < p) ? H[k+2][k] : 0;
+      z = (k+3 < p) ? H[k+3][k] : 0;
+      continue;
+    }
+    const alpha = (x >= 0) ? -r : r;
+    const v0 = x - alpha, v1 = y, v2 = z;
+    const vn2 = v0*v0 + v1*v1 + v2*v2;
+    if (vn2 < 1e-30) {
+      x = (k+1 < p) ? H[k+1][k] : 0;
+      y = (k+2 < p) ? H[k+2][k] : 0;
+      z = (k+3 < p) ? H[k+3][k] : 0;
+      continue;
+    }
+    const inv = 2 / vn2;
+
+    // left mult: rows k, k+1, k+2
+    const jStart = (k > 0) ? k - 1 : 0;
+    for (let j = jStart; j < p; j++) {
+      const dot = v0*H[k][j] + v1*H[k+1][j] + v2*H[k+2][j];
+      const c = inv * dot;
+      H[k  ][j] -= c * v0;
+      H[k+1][j] -= c * v1;
+      H[k+2][j] -= c * v2;
+    }
+
+    // right mult: cols k, k+1, k+2
+    const iEnd = Math.min(k + 4, p);
+    for (let i = 0; i < iEnd; i++) {
+      const dot = H[i][k]*v0 + H[i][k+1]*v1 + H[i][k+2]*v2;
+      const c = inv * dot;
+      H[i][k  ] -= c * v0;
+      H[i][k+1] -= c * v1;
+      H[i][k+2] -= c * v2;
+    }
+
+    // next bulge
+    x = (k+1 < p) ? H[k+1][k] : 0;
+    y = (k+2 < p) ? H[k+2][k] : 0;
+    z = (k+3 < p) ? H[k+3][k] : 0;
+  }
+}
+
+/** Compute all eigenvalues of a real n×n matrix */
+function computeEigenvalues(matrix) {
+  const n = matrix.length;
+  if (n === 0) return [];
+  if (n === 1) return [C(matrix[0][0])];
+  if (n === 2) return eig2x2(matrix[0][0], matrix[0][1], matrix[1][0], matrix[1][1]);
+
+  const H = cloneMatrix(matrix);
+  toHessenberg(H, n);
+
+  const eigenvalues = [];
+  let p = n;
+  const maxIter = 60 * n;
+  let totalIter = 0;
+
+  while (p > 2 && totalIter < maxIter) {
+    // Set negligible sub-diagonal elements to zero
+    for (let i = 1; i < p; i++) {
+      const thresh = 1e-13 * (Math.abs(H[i-1][i-1]) + Math.abs(H[i][i]));
+      if (Math.abs(H[i][i-1]) <= Math.max(thresh, 1e-15)) {
+        H[i][i-1] = 0;
+      }
+    }
+
+    // 1×1 deflation
+    if (Math.abs(H[p-1][p-2]) === 0) {
+      eigenvalues.push(C(H[p-1][p-1]));
+      p--;
+      continue;
+    }
+
+    // 2×2 deflation
+    if (p >= 3 && Math.abs(H[p-2][p-3]) === 0) {
+      const evs = eig2x2(H[p-2][p-2], H[p-2][p-1], H[p-1][p-2], H[p-1][p-1]);
+      eigenvalues.push(evs[0], evs[1]);
+      p -= 2;
+      continue;
+    }
+
+    // Check if internal split exists — work on bottom unreduced block
+    let l = p - 1;
+    while (l > 0 && H[l][l-1] !== 0) l--;
+
+    if (p - l <= 2) {
+      // 2×2 block — extract directly
+      if (p - l === 2) {
+        const evs = eig2x2(H[l][l], H[l][l+1], H[l+1][l], H[l+1][l+1]);
+        eigenvalues.push(evs[0], evs[1]);
+      } else {
+        eigenvalues.push(C(H[l][l]));
+      }
+      p = l;
+      continue;
+    }
+
+    // Apply Francis step to the unreduced bottom block H[l:p, l:p]
+    // We work on a sub-view by shifting indices
+    francisStepSub(H, l, p, totalIter);
+    totalIter++;
+  }
+
+  // Handle remaining block
+  if (p === 2) {
+    const evs = eig2x2(H[0][0], H[0][1], H[1][0], H[1][1]);
+    eigenvalues.push(evs[0], evs[1]);
+  } else if (p === 1) {
+    eigenvalues.push(C(H[0][0]));
+  } else if (p > 2) {
+    // Fallback: did not converge; extract diagonal as approximation
+    for (let i = 0; i < p; i++) eigenvalues.push(C(H[i][i]));
+  }
+
+  return eigenvalues;
+}
+
+/** Francis step on submatrix H[l:p, l:p] */
+function francisStepSub(H, l, p, iter) {
+  const sz = p - l;
+  if (sz < 3) return;
+
+  const a = H[p-2][p-2], b = H[p-2][p-1];
+  const c = H[p-1][p-2], d = H[p-1][p-1];
+  let s, t;
+  if (iter % 10 === 0 && iter > 0) {
+    s = Math.abs(H[p-1][p-2]) + Math.abs(H[p-2][p-3] !== undefined ? H[p-2][p-3] : 0);
+    t = s * s;
+  } else {
+    s = a + d;
+    t = a*d - b*c;
+  }
+
+  let x = H[l][l]*H[l][l] + H[l][l+1]*H[l+1][l] - s*H[l][l] + t;
+  let y = H[l+1][l] * (H[l][l] + H[l+1][l+1] - s);
+  let z = (l+2 < p) ? H[l+1][l] * H[l+2][l+1] : 0;
+
+  for (let k = l; k <= p - 3; k++) {
+    const r = Math.sqrt(x*x + y*y + z*z);
+    if (r < 1e-20) {
+      x = (k+1 < p) ? H[k+1][k] : 0;
+      y = (k+2 < p) ? H[k+2][k] : 0;
+      z = (k+3 < p) ? H[k+3][k] : 0;
+      continue;
+    }
+    const alpha = (x >= 0) ? -r : r;
+    const v0 = x - alpha, v1 = y, v2 = z;
+    const vn2 = v0*v0 + v1*v1 + v2*v2;
+    if (vn2 < 1e-30) {
+      x = (k+1 < p) ? H[k+1][k] : 0;
+      y = (k+2 < p) ? H[k+2][k] : 0;
+      z = (k+3 < p) ? H[k+3][k] : 0;
+      continue;
+    }
+    const inv = 2 / vn2;
+
+    const jStart = (k > l) ? k - 1 : l;
+    for (let j = jStart; j < p; j++) {
+      const dot = v0*H[k][j] + v1*H[k+1][j] + v2*H[k+2][j];
+      const cc = inv * dot;
+      H[k  ][j] -= cc * v0;
+      H[k+1][j] -= cc * v1;
+      H[k+2][j] -= cc * v2;
+    }
+
+    const iEnd = Math.min(k + 4, p);
+    for (let i = l; i < iEnd; i++) {
+      const dot = H[i][k]*v0 + H[i][k+1]*v1 + H[i][k+2]*v2;
+      const cc = inv * dot;
+      H[i][k  ] -= cc * v0;
+      H[i][k+1] -= cc * v1;
+      H[i][k+2] -= cc * v2;
+    }
+
+    x = (k+1 < p) ? H[k+1][k] : 0;
+    y = (k+2 < p) ? H[k+2][k] : 0;
+    z = (k+3 < p) ? H[k+3][k] : 0;
+  }
+}
+
+// ============================================================
+//  Format eigenvalue for display
+// ============================================================
+function fmtNum(x) {
+  if (Math.abs(x) < 1e-10) return '0';
+  const r = Math.round(x * 1e8) / 1e8;
+  if (Number.isInteger(r) || Math.abs(r - Math.round(r)) < 1e-8) return String(Math.round(r));
+  return r.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+function fmtEigen(ev) {
+  const re = ev.re, im = ev.im;
+  const rStr = fmtNum(re);
+  const iAbs = Math.abs(im);
+  if (iAbs < 1e-10) return `<span class="eigen-val">${rStr}</span>`;
+  const sign = im >= 0 ? '+' : '−';
+  const iStr = fmtNum(iAbs);
+  const iPart = iStr === '1' ? '' : iStr;
+  if (Math.abs(re) < 1e-10) {
+    const s = im >= 0 ? '' : '−';
+    return `<span class="eigen-val"><span class="im-part">${s}${iPart}i</span></span>`;
+  }
+  return `<span class="eigen-val">${rStr} <span class="im-part">${sign} ${iPart}i</span></span>`;
+}
+
+// ============================================================
+//  UI logic
+// ============================================================
+let currentOrder = 3;
+
+function buildOrderButtons() {
+  const row = document.getElementById('order-row');
+  row.innerHTML = '<label>阶数 n =</label>';
+  for (let n = 2; n <= 10; n++) {
+    const btn = document.createElement('button');
+    btn.className = 'order-btn' + (n === currentOrder ? ' active' : '');
+    btn.textContent = n;
+    btn.onclick = () => setOrder(n);
+    row.appendChild(btn);
+  }
+}
+
+function setOrder(n) {
+  currentOrder = n;
+  document.querySelectorAll('.order-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.textContent) === n);
+  });
+  buildGrid();
+  document.getElementById('result-card').style.display = 'none';
+}
+
+function buildGrid() {
+  const n = currentOrder;
+  const grid = document.getElementById('matrix-grid');
+  grid.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+  grid.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.inputMode = 'numeric';
+      inp.placeholder = `a${i+1}${j+1}`;
+      inp.id = `m_${i}_${j}`;
+      inp.addEventListener('keydown', e => handleNav(e, i, j, n));
+      grid.appendChild(inp);
+    }
+  }
+}
+
+function handleNav(e, i, j, n) {
+  let ni = i, nj = j;
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    e.preventDefault();
+    nj++; if (nj >= n) { nj = 0; ni++; }
+    if (ni >= n) { calculate(); return; }
+  } else if (e.key === 'ArrowRight') { nj = Math.min(nj+1, n-1); }
+  else if (e.key === 'ArrowLeft')  { nj = Math.max(nj-1, 0); }
+  else if (e.key === 'ArrowDown')  { ni = Math.min(ni+1, n-1); }
+  else if (e.key === 'ArrowUp')    { ni = Math.max(ni-1, 0); }
+  else return;
+  if (ni !== i || nj !== j) {
+    e.preventDefault();
+    const el = document.getElementById(`m_${ni}_${nj}`);
+    if (el) el.focus();
+  }
+}
+
+function readMatrix() {
+  const n = currentOrder;
+  const A = [];
+  for (let i = 0; i < n; i++) {
+    A[i] = [];
+    for (let j = 0; j < n; j++) {
+      const val = document.getElementById(`m_${i}_${j}`).value.trim();
+      if (val === '') {
+        A[i][j] = 0;
+      } else {
+        // Support fractions like 3/2
+        if (/^-?\d+(\.\d+)?\/\d+(\.\d+)?$/.test(val)) {
+          const parts = val.split('/');
+          A[i][j] = parseFloat(parts[0]) / parseFloat(parts[1]);
+        } else {
+          A[i][j] = parseFloat(val);
+        }
+        if (isNaN(A[i][j])) return null;
+      }
+    }
+  }
+  return A;
+}
+
+function calculate() {
+  const A = readMatrix();
+  const card = document.getElementById('result-card');
+  const content = document.getElementById('result-content');
+  card.style.display = 'block';
+
+  if (!A) {
+    content.innerHTML = '<p class="error-msg">输入有误，请检查矩阵元素是否为有效数字。</p>';
+    return;
+  }
+
+  try {
+    const evs = computeEigenvalues(A);
+    // Sort: real first (by real part desc), then complex
+    evs.sort((a, b) => {
+      const aIsReal = Math.abs(a.im) < 1e-10;
+      const bIsReal = Math.abs(b.im) < 1e-10;
+      if (aIsReal && !bIsReal) return -1;
+      if (!aIsReal && bIsReal) return 1;
+      if (a.re !== b.re) return b.re - a.re;
+      return b.im - a.im;
+    });
+    let html = `<p style="margin-bottom:12px;color:#888;">${currentOrder} 阶方阵共有 ${currentOrder} 个特征值（含重复）：</p>`;
+    html += '<ul class="eigen-list">';
+    evs.forEach((ev, idx) => {
+      html += `<li><span class="eigen-idx">λ<sub>${idx+1}</sub></span> = ${fmtEigen(ev)}</li>`;
+    });
+    html += '</ul>';
+    content.innerHTML = html;
+  } catch (err) {
+    content.innerHTML = `<p class="error-msg">计算出错：${err.message}</p>`;
+  }
+
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// Presets
+function fillIdentity() {
+  const n = currentOrder;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      document.getElementById(`m_${i}_${j}`).value = i === j ? '1' : '0';
+}
+function fillZero() {
+  const n = currentOrder;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      document.getElementById(`m_${i}_${j}`).value = '0';
+}
+function fillRandom() {
+  const n = currentOrder;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      document.getElementById(`m_${i}_${j}`).value = Math.floor(Math.random() * 19 - 9);
+}
+function fillExample() {
+  // Examples with known eigenvalues for each order
+  const examples = {
+    2: [[0,1],[-2,-3]],           // λ = -1, -2
+    3: [[2,-1,0],[-1,2,-1],[0,-1,2]],  // symmetric tridiagonal
+    4: [[4,1,0,0],[1,3,1,0],[0,1,2,1],[0,0,1,1]],
+    5: [[2,1,0,0,0],[1,3,1,0,0],[0,1,4,1,0],[0,0,1,5,1],[0,0,0,1,6]],
+    6: [[1,2,0,0,0,0],[0,2,3,0,0,0],[0,0,3,4,0,0],[0,0,0,4,5,0],[0,0,0,0,5,6],[0,0,0,0,0,6]],
+    7: [[0,1,0,0,0,0,0],[-1,0,0,0,0,0,0],[0,0,0,1,0,0,0],[0,0,-4,0,0,0,0],[0,0,0,0,3,0,0],[0,0,0,0,0,1,1],[0,0,0,0,0,0,1]],
+    8: [[4,-1,0,0,0,0,0,0],[-1,4,-1,0,0,0,0,0],[0,-1,4,-1,0,0,0,0],[0,0,-1,4,-1,0,0,0],[0,0,0,-1,4,-1,0,0],[0,0,0,0,-1,4,-1,0],[0,0,0,0,0,-1,4,-1],[0,0,0,0,0,0,-1,4]],
+    9: [[2,1,0,0,0,0,0,0,0],[1,2,1,0,0,0,0,0,0],[0,1,2,1,0,0,0,0,0],[0,0,1,2,1,0,0,0,0],[0,0,0,1,2,1,0,0,0],[0,0,0,0,1,2,1,0,0],[0,0,0,0,0,1,2,1,0],[0,0,0,0,0,0,1,2,1],[0,0,0,0,0,0,0,1,2]],
+    10:[[3,1,0,0,0,0,0,0,0,0],[1,3,1,0,0,0,0,0,0,0],[0,1,3,1,0,0,0,0,0,0],[0,0,1,3,1,0,0,0,0,0],[0,0,0,1,3,1,0,0,0,0],[0,0,0,0,1,3,1,0,0,0],[0,0,0,0,0,1,3,1,0,0],[0,0,0,0,0,0,1,3,1,0],[0,0,0,0,0,0,0,1,3,1],[0,0,0,0,0,0,0,0,1,3]],
+  };
+  const ex = examples[currentOrder];
+  const n = currentOrder;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      document.getElementById(`m_${i}_${j}`).value = ex[i][j];
+}
+
+// Init
+buildOrderButtons();
+buildGrid();
+</script>
+</body>
+</html>
