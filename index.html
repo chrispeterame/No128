@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eigenvalue Calculator — Francis Double-Shift QR</title>
+<style>
+  :root {
+    --bg: #1a1b2e;
+    --surface: #252640;
+    --surface2: #2f3050;
+    --border: #3d3e5c;
+    --text: #e0e0f0;
+    --text-dim: #8888aa;
+    --accent: #6c7aff;
+    --accent-hover: #8090ff;
+    --green: #4cff91;
+    --pink: #ff6eb4;
+    --red: #ff5555;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem;
+  }
+  h1 {
+    font-size: 1.8rem;
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+    background: linear-gradient(135deg, var(--accent), var(--pink));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .subtitle {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    margin-bottom: 2rem;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  label {
+    font-size: 0.95rem;
+    color: var(--text-dim);
+  }
+  select, button {
+    font-family: inherit;
+    font-size: 0.95rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    outline: none;
+    transition: all 0.2s;
+  }
+  select {
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+  }
+  select:hover { border-color: var(--accent); }
+  button {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    padding: 0.55rem 1.8rem;
+  }
+  button:hover { background: var(--accent-hover); transform: translateY(-1px); }
+  button:active { transform: translateY(0); }
+  .matrix-container {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    border: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .matrix-grid {
+    display: inline-grid;
+    gap: 6px;
+  }
+  .matrix-grid input {
+    width: 70px;
+    height: 38px;
+    text-align: center;
+    font-family: 'Consolas', 'Fira Code', monospace;
+    font-size: 0.95rem;
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .matrix-grid input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(108, 122, 255, 0.2);
+  }
+  .matrix-grid input::placeholder { color: var(--text-dim); opacity: 0.5; }
+  .results {
+    background: var(--surface);
+    border-radius: 12px;
+    padding: 1.5rem 2rem;
+    border: 1px solid var(--border);
+    min-width: 320px;
+    max-width: 600px;
+    width: 100%;
+  }
+  .results h2 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--text-dim);
+  }
+  .eigenvalue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .eigenvalue {
+    font-family: 'Consolas', 'Fira Code', monospace;
+    font-size: 1.05rem;
+    padding: 0.5rem 0.8rem;
+    border-radius: 6px;
+    background: var(--surface2);
+  }
+  .eigenvalue.real { color: var(--green); }
+  .eigenvalue.complex { color: var(--pink); }
+  .error-msg {
+    color: var(--red);
+    font-size: 0.95rem;
+    padding: 0.8rem;
+    background: rgba(255, 85, 85, 0.1);
+    border-radius: 8px;
+    border: 1px solid rgba(255, 85, 85, 0.3);
+  }
+  .algo-info {
+    margin-top: 1.5rem;
+    color: var(--text-dim);
+    font-size: 0.8rem;
+    text-align: center;
+    max-width: 600px;
+    line-height: 1.5;
+  }
+</style>
+</head>
+<body>
+<h1>Eigenvalue Calculator</h1>
+<p class="subtitle">Francis Double-Shift Implicit QR Algorithm</p>
+
+<div class="controls">
+  <label for="order">Matrix order:</label>
+  <select id="order">
+    <option value="2">2 × 2</option>
+    <option value="3" selected>3 × 3</option>
+    <option value="4">4 × 4</option>
+    <option value="5">5 × 5</option>
+    <option value="6">6 × 6</option>
+    <option value="7">7 × 7</option>
+    <option value="8">8 × 8</option>
+    <option value="9">9 × 9</option>
+    <option value="10">10 × 10</option>
+  </select>
+  <button id="calcBtn">Calculate Eigenvalues</button>
+</div>
+
+<div class="matrix-container">
+  <div class="matrix-grid" id="matrixGrid"></div>
+</div>
+
+<div class="results" id="results" style="display:none;">
+  <h2>Eigenvalues</h2>
+  <div class="eigenvalue-list" id="eigenvalueList"></div>
+</div>
+
+<p class="algo-info">
+  Uses Hessenberg reduction via Householder reflections, then the Francis double-shift
+  implicit QR algorithm with 3×3 Householder reflectors for the bulge chase and a direct
+  cubic solver for 3×3 active blocks. Handles both real and complex conjugate eigenvalue pairs.
+</p>
+
+<script>
+// ====== UI LOGIC ======
+
+const orderSelect = document.getElementById('order');
+const matrixGrid = document.getElementById('matrixGrid');
+const calcBtn = document.getElementById('calcBtn');
+const resultsDiv = document.getElementById('results');
+const eigenvalueList = document.getElementById('eigenvalueList');
+
+function buildGrid(n) {
+  matrixGrid.innerHTML = '';
+  matrixGrid.style.gridTemplateColumns = `repeat(${n}, 70px)`;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < n; j++) {
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.id = `m${i}_${j}`;
+      input.placeholder = '0';
+      input.addEventListener('keydown', function(e) {
+        // Navigate with arrow keys
+        let ni = i, nj = j;
+        if (e.key === 'ArrowRight') nj = Math.min(n - 1, j + 1);
+        else if (e.key === 'ArrowLeft') nj = Math.max(0, j - 1);
+        else if (e.key === 'ArrowDown') ni = Math.min(n - 1, i + 1);
+        else if (e.key === 'ArrowUp') ni = Math.max(0, i - 1);
+        else if (e.key === 'Enter' || e.key === 'Tab') {
+          e.preventDefault();
+          if (e.shiftKey) nj = Math.max(0, j - 1); else nj = j + 1;
+          if (nj >= n) { nj = 0; ni = Math.min(n - 1, i + 1); }
+        } else return;
+        e.preventDefault();
+        const target = document.getElementById(`m${ni}_${nj}`);
+        if (target) { target.focus(); target.select(); }
+      });
+      matrixGrid.appendChild(input);
+    }
+  }
+  // Focus first input
+  const first = document.getElementById('m0_0');
+  if (first) first.focus();
+}
+
+orderSelect.addEventListener('change', () => {
+  buildGrid(parseInt(orderSelect.value));
+  resultsDiv.style.display = 'none';
+});
+
+calcBtn.addEventListener('click', () => {
+  const n = parseInt(orderSelect.value);
+  const matrix = [];
+  let hasError = false;
+  for (let i = 0; i < n; i++) {
+    const row = [];
+    for (let j = 0; j < n; j++) {
+      const val = parseFloat(document.getElementById(`m${i}_${j}`).value);
+      if (isNaN(val)) {
+        row.push(0);
+      } else {
+        row.push(val);
+      }
+    }
+    matrix.push(row);
+  }
+
+  try {
+    const eigs = computeEigenvalues(matrix);
+    displayResults(eigs);
+  } catch (e) {
+    eigenvalueList.innerHTML = `<div class="error-msg">Error: ${e.message}</div>`;
+    resultsDiv.style.display = 'block';
+  }
+});
+
+function displayResults(eigs) {
+  eigenvalueList.innerHTML = '';
+  // Sort: real eigenvalues first (by value), then complex (by real part)
+  const real = eigs.filter(e => Math.abs(e.im) < 1e-10).map(e => e.re).sort((a, b) => a - b);
+  const complex = eigs.filter(e => Math.abs(e.im) >= 1e-10).sort((a, b) => a.re - b.re || a.im - b.im);
+
+  for (const re of real) {
+    const div = document.createElement('div');
+    div.className = 'eigenvalue real';
+    div.textContent = formatReal(re);
+    eigenvalueList.appendChild(div);
+  }
+  for (const c of complex) {
+    const div = document.createElement('div');
+    div.className = 'eigenvalue complex';
+    div.textContent = formatComplex(c.re, c.im);
+    eigenvalueList.appendChild(div);
+  }
+
+  resultsDiv.style.display = 'block';
+}
+
+function formatReal(v) {
+  if (Math.abs(v) < 1e-12) return '0';
+  if (Math.abs(v - Math.round(v)) < 1e-10) return Math.round(v).toString();
+  return v.toPrecision(10).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+function formatComplex(re, im) {
+  const reStr = Math.abs(re) < 1e-12 ? '0' :
+    (Math.abs(re - Math.round(re)) < 1e-10 ? Math.round(re).toString() :
+    re.toPrecision(8).replace(/0+$/, '').replace(/\.$/, ''));
+  const absIm = Math.abs(im);
+  const imStr = absIm < 1e-12 ? '0' :
+    (Math.abs(absIm - Math.round(absIm)) < 1e-10 ? Math.round(absIm).toString() :
+    absIm.toPrecision(8).replace(/0+$/, '').replace(/\.$/, ''));
+  const sign = im >= 0 ? '+' : '\u2212';
+  return `${reStr} ${sign} ${imStr}i`;
+}
+
+// Initialize grid
+buildGrid(3);
+
+// ====== EIGENVALUE ALGORITHM ======
+// This is the EXACT same algorithm as test_algo.js
+
+function computeEigenvalues(matrix) {
+    const n = matrix.length;
+    if (n === 0) return [];
+    if (n === 1) return [{re: matrix[0][0], im: 0}];
+
+    const H = matrix.map(r => r.slice());
+    hessenberg(H, n);
+
+    const eigs = [];
+    const stk = [[0, n - 1]];
+    const eps = 2.22e-16;
+
+    while (stk.length > 0) {
+        let [lo, hi] = stk.pop();
+        let iter = 0;
+        const maxIter = 300 * (hi - lo + 1);
+
+        while (lo <= hi) {
+            if (++iter > maxIter) {
+                while (lo + 1 <= hi) {
+                    const ev = eig2x2(H[lo][lo], H[lo][lo+1], H[lo+1][lo], H[lo+1][lo+1]);
+                    eigs.push(ev[0], ev[1]);
+                    lo += 2;
+                }
+                if (lo === hi) eigs.push({re: H[lo][lo], im: 0});
+                lo = hi + 1;
+                break;
+            }
+
+            const sz = hi - lo + 1;
+
+            if (sz === 1) {
+                eigs.push({re: H[lo][lo], im: 0});
+                break;
+            }
+
+            if (sz === 2) {
+                const ev = eig2x2(H[lo][lo], H[lo][hi], H[hi][lo], H[hi][hi]);
+                eigs.push(ev[0], ev[1]);
+                break;
+            }
+
+            if (sz === 3) {
+                const cubicEigs = solveCubic3x3(H, lo);
+                eigs.push(...cubicEigs);
+                break;
+            }
+
+            // sz >= 4: Francis double-shift step
+
+            // Check bottom deflation
+            const s1 = Math.abs(H[hi][hi]) + Math.abs(H[hi - 1][hi - 1]);
+            const tol1 = s1 === 0 ? eps : eps * s1;
+            if (Math.abs(H[hi][hi - 1]) <= Math.max(tol1, eps)) {
+                eigs.push({re: H[hi][hi], im: 0});
+                hi--;
+                iter = 0;
+                continue;
+            }
+
+            // Check internal deflation
+            let didSplit = false;
+            for (let k = hi - 1; k > lo + 1; k--) {
+                const sk = Math.abs(H[k][k]) + Math.abs(H[k - 1][k - 1]);
+                const tok = sk === 0 ? eps : eps * sk;
+                if (Math.abs(H[k][k - 1]) <= Math.max(tok, eps)) {
+                    H[k][k - 1] = 0;
+                    stk.push([lo, k - 1]);
+                    lo = k;
+                    iter = 0;
+                    didSplit = true;
+                    break;
+                }
+            }
+            if (didSplit) continue;
+
+            // Exceptional shift every 30 iterations
+            if (iter % 30 === 0 && iter > 0) {
+                const factor = 0.1 * (iter / 30);
+                for (let i = lo; i <= hi; i++) {
+                    H[i][i] += factor * (i - lo + 1);
+                }
+            }
+
+            francisDoubleShift(H, n, lo, hi);
+        }
+    }
+
+    return eigs;
+}
+
+function solveCubic3x3(H, lo) {
+    const a = H[lo][lo], b = H[lo][lo+1], c = H[lo][lo+2];
+    const d = H[lo+1][lo], e = H[lo+1][lo+1], f = H[lo+1][lo+2];
+    const g = H[lo+2][lo+1], h = H[lo+2][lo+2];
+
+    const p = a + e + h;
+    const q = a*e + a*h + e*h - b*d - f*g;
+    const r = a*e*h - a*f*g - b*d*h + c*d*g;
+
+    return solveCubic(p, q, r);
+}
+
+function solveCubic(p, q, r) {
+    const p3 = p / 3;
+    const alpha = q - p * p / 3;
+    const beta = -r + p * q / 3 - 2 * p * p * p / 27;
+
+    const disc = beta * beta / 4 + alpha * alpha * alpha / 27;
+
+    if (disc > 1e-30) {
+        const sqrtDisc = Math.sqrt(disc);
+        const u = cbrt(-beta / 2 + sqrtDisc);
+        const v = cbrt(-beta / 2 - sqrtDisc);
+
+        const t1 = u + v;
+        const re = -(u + v) / 2;
+        const im = Math.sqrt(3) / 2 * (u - v);
+
+        return [
+            {re: t1 + p3, im: 0},
+            {re: re + p3, im: im},
+            {re: re + p3, im: -im}
+        ];
+    } else if (disc < -1e-30) {
+        const m = 2 * Math.sqrt(-alpha / 3);
+        const theta = Math.acos(3 * beta / (2 * alpha) * Math.sqrt(-3 / alpha)) / 3;
+        return [
+            {re: m * Math.cos(theta) + p3, im: 0},
+            {re: m * Math.cos(theta - 2 * Math.PI / 3) + p3, im: 0},
+            {re: m * Math.cos(theta - 4 * Math.PI / 3) + p3, im: 0}
+        ];
+    } else {
+        if (Math.abs(beta) < 1e-30) {
+            return [
+                {re: p3, im: 0},
+                {re: p3, im: 0},
+                {re: p3, im: 0}
+            ];
+        }
+        const u = cbrt(-beta / 2);
+        return [
+            {re: 2 * u + p3, im: 0},
+            {re: -u + p3, im: 0},
+            {re: -u + p3, im: 0}
+        ];
+    }
+}
+
+function cbrt(x) {
+    return x >= 0 ? Math.pow(x, 1/3) : -Math.pow(-x, 1/3);
+}
+
+function hessenberg(H, n) {
+    for (let col = 0; col < n - 2; col++) {
+        const m = n - col - 1;
+        let norm = 0;
+        for (let i = col + 1; i < n; i++) norm += H[i][col] * H[i][col];
+        norm = Math.sqrt(norm);
+        if (norm < 1e-300) continue;
+
+        const v = [];
+        for (let i = 0; i < m; i++) v[i] = H[col + 1 + i][col];
+        if (v[0] >= 0) v[0] += norm; else v[0] -= norm;
+
+        let vtv = 0;
+        for (let i = 0; i < m; i++) vtv += v[i] * v[i];
+        const beta = 2 / vtv;
+
+        for (let j = 0; j < n; j++) {
+            let dot = 0;
+            for (let k = 0; k < m; k++) dot += v[k] * H[col + 1 + k][j];
+            dot *= beta;
+            for (let k = 0; k < m; k++) H[col + 1 + k][j] -= v[k] * dot;
+        }
+
+        for (let i = 0; i < n; i++) {
+            let dot = 0;
+            for (let k = 0; k < m; k++) dot += H[i][col + 1 + k] * v[k];
+            dot *= beta;
+            for (let k = 0; k < m; k++) H[i][col + 1 + k] -= dot * v[k];
+        }
+    }
+}
+
+function francisDoubleShift(H, n, lo, hi) {
+    const a = H[hi - 1][hi - 1], b = H[hi - 1][hi];
+    const c = H[hi][hi - 1], d = H[hi][hi];
+    const s = a + d;
+    const t = a * d - b * c;
+
+    let x = H[lo][lo] * H[lo][lo] + H[lo][lo + 1] * H[lo + 1][lo] - s * H[lo][lo] + t;
+    let y = H[lo + 1][lo] * (H[lo][lo] + H[lo + 1][lo + 1] - s);
+    let z = (lo + 2 <= hi) ? H[lo + 2][lo + 1] * H[lo + 1][lo] : 0;
+
+    for (let k = lo; k <= hi - 2; k++) {
+        let v0, v1, v2, beta;
+
+        if (k === lo) {
+            const r = buildReflect3(x, y, z);
+            v0 = r[0]; v1 = r[1]; v2 = r[2]; beta = r[3];
+        } else {
+            const a1 = H[k][k - 1];
+            const a2 = H[k + 1][k - 1];
+            const a3 = (k + 2 < n) ? H[k + 2][k - 1] : 0;
+            const r = buildReflect3(a1, a2, a3);
+            v0 = r[0]; v1 = r[1]; v2 = r[2]; beta = r[3];
+        }
+
+        if (beta === 0) continue;
+
+        const colStart = Math.max(0, k - 1);
+        for (let j = colStart; j < n; j++) {
+            const h0 = H[k][j], h1 = H[k + 1][j], h2 = H[k + 2][j];
+            const dot = v0 * h0 + v1 * h1 + v2 * h2;
+            const w = beta * dot;
+            H[k][j] -= v0 * w;
+            H[k + 1][j] -= v1 * w;
+            H[k + 2][j] -= v2 * w;
+        }
+
+        const rowEnd = Math.min(k + 3, hi);
+        for (let i = 0; i <= rowEnd; i++) {
+            const h0 = H[i][k], h1 = H[i][k + 1], h2 = H[i][k + 2];
+            const dot = v0 * h0 + v1 * h1 + v2 * h2;
+            const w = beta * dot;
+            H[i][k] -= v0 * w;
+            H[i][k + 1] -= v1 * w;
+            H[i][k + 2] -= v2 * w;
+        }
+    }
+
+    // Cleanup: zero out H[hi][hi-2] using 2x2 Givens rotation
+    if (hi - lo >= 3) {
+        const a1 = H[hi - 1][hi - 2];
+        const a2 = H[hi][hi - 2];
+        if (Math.abs(a2) > 1e-300) {
+            const r = Math.hypot(a1, a2);
+            const cs = a1 / r;
+            const sn = a2 / r;
+
+            for (let j = hi - 2; j < n; j++) {
+                const h0 = H[hi - 1][j], h1 = H[hi][j];
+                H[hi - 1][j] = cs * h0 + sn * h1;
+                H[hi][j] = -sn * h0 + cs * h1;
+            }
+
+            for (let i = 0; i <= hi; i++) {
+                const h0 = H[i][hi - 1], h1 = H[i][hi];
+                H[i][hi - 1] = cs * h0 + sn * h1;
+                H[i][hi] = -sn * h0 + cs * h1;
+            }
+
+            H[hi][hi - 2] = 0;
+        }
+    }
+}
+
+function buildReflect3(a, b, c) {
+    const norm = Math.sqrt(a * a + b * b + c * c);
+    if (norm < 1e-300) return [0, 0, 0, 0];
+
+    let v0;
+    if (a >= 0) v0 = a + norm;
+    else v0 = a - norm;
+    const v1 = b, v2 = c;
+
+    const sqSum = v0 * v0 + v1 * v1 + v2 * v2;
+    if (sqSum < 1e-300) return [0, 0, 0, 0];
+
+    return [v0, v1, v2, 2.0 / sqSum];
+}
+
+function eig2x2(a, b, c, d) {
+    const tr = a + d, det = a * d - b * c, disc = tr * tr - 4 * det;
+    if (disc >= 0) {
+        const sq = Math.sqrt(disc);
+        const q = tr >= 0 ? (tr + sq) / 2 : (tr - sq) / 2;
+        return [{re: q, im: 0}, {re: q === 0 ? 0 : det / q, im: 0}];
+    }
+    const sq = Math.sqrt(-disc);
+    return [{re: tr / 2, im: sq / 2}, {re: tr / 2, im: -sq / 2}];
+}
+</script>
+</body>
+</html>
